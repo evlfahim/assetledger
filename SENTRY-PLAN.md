@@ -27,7 +27,7 @@ TypeScript/Node (core library + CLI) with a zero-build local web UI (static HTML
 Core logic lives in a separate package (assetledger-core) with no DOM/Node-specific imports; the CLI and web UI are thin wrappers, so it can be wrapped as a Claude Code/Codex skill or editor plugin by calling the core API (add/verify/export)
 
 ## Steps
-- [ ] 1. Set up npm workspace (packages/core, packages/cli, packages/web) with TypeScript, vitest, and a sample fixture library; run tests
+- [x] 1. Set up npm workspace (packages/core, packages/cli, packages/web) with TypeScript, vitest, and a sample fixture library; run tests
 - [ ] 2. Implement ledger schema (TOML) and load/save in core with validation; add unit tests
 - [ ] 3. Implement hashing and verify command (hash check, SPDX license check, decision-log consistency); add tests
 - [ ] 4. Implement decision log (append-only accept/reject/replace entries) with CLI commands; add tests
