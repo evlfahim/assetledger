@@ -1,10 +1,62 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
-import { CORE_VERSION, parseLedger, serializeLedger, verifyLedger, parseDecisionLog, serializeDecisionLog, appendDecision, emptyDecisionLog, applyDecisionToEntry, decisionLogConsistency, type Decision } from "assetledger-core";
+import { CORE_VERSION, parseLedger, serializeLedger, verifyLedger, parseDecisionLog, serializeDecisionLog, appendDecision, emptyDecisionLog, applyDecisionToEntry, decisionLogConsistency, importFromFolder, importFromAssetcat, emptyLedger, type Decision, type Ledger } from "assetledger-core";
 
 const args = process.argv.slice(2);
-const cmd = args[0];
+const cmd: string | undefined = args[0];
+
+if (cmd === "import") {
+  // usage: assetledger import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>
+  const [ledgerPath, ...rest] = args.slice(1);
+  if (!ledgerPath) { console.error("usage: assetledger import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>"); process.exit(2); }
+  let folder: string | undefined; let bundle: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--folder") folder = rest[++i];
+    else if (rest[i] === "--assetcat") bundle = rest[++i];
+  }
+  if (!folder && !bundle) { console.error("usage: assetledger import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>"); process.exit(2); }
+  let ledger: Ledger;
+  try { ledger = parseLedger(await readFile(ledgerPath, "utf8")); }
+  catch (e: any) { if (e?.code === "ENOENT") ledger = emptyLedger(); else throw e; }
+  const base = resolve(ledgerPath, "..");
+  const existing = new Set(ledger.assets.map((a) => a.path));
+  let added = 0;
+  if (folder) {
+    const abs = resolve(folder);
+    const files: string[] = [];
+    async function walk(dir: string) {
+      for (const ent of await readdir(dir, { withFileTypes: true })) {
+        const p = resolve(dir, ent.name);
+        if (ent.isDirectory()) await walk(p);
+        else if (ent.isFile()) files.push(p);
+      }
+    }
+    await walk(abs);
+    const ledgerDir = resolve(dirname(ledgerPath));
+    const ledgerAbs = resolve(ledgerPath);
+    const filtered = files.filter((p) => p !== ledgerAbs);
+    const rel = filtered.map((p) => {
+      const r = p.startsWith(ledgerDir) ? p.slice(ledgerDir.length + 1) : p;
+      return r;
+    });
+    const imported = await importFromFolder(rel, { readFile: async (p) => new Uint8Array(await readFile(resolve(ledgerDir, p))) });
+    for (const a of imported.assets) {
+      if (existing.has(a.path)) continue;
+      ledger.assets.push(a); existing.add(a.path); added++;
+    }
+  }
+  if (bundle) {
+    const imported = importFromAssetcat(await readFile(bundle, "utf8"));
+    for (const a of imported.assets) {
+      if (existing.has(a.path)) continue;
+      ledger.assets.push(a); existing.add(a.path); added++;
+    }
+  }
+  await writeFile(ledgerPath, serializeLedger(ledger));
+  console.log(`imported ${added} asset(s) into ${ledgerPath}`);
+  process.exit(0);
+}
 
 if (cmd === "--version" || cmd === "-v") {
   console.log(`assetledger ${CORE_VERSION}`);
@@ -80,5 +132,57 @@ if (cmd === "decisions") {
   process.exit(0);
 }
 
+if (cmd === "import") {
+  // usage: assetledger import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>
+  const [ledgerPath, ...rest] = args.slice(1);
+  if (!ledgerPath) { console.error("usage: assetledger import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>"); process.exit(2); }
+  let folder: string | undefined; let bundle: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--folder") folder = rest[++i];
+    else if (rest[i] === "--assetcat") bundle = rest[++i];
+  }
+  if (!folder && !bundle) { console.error("usage: assetledger import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>"); process.exit(2); }
+  let ledger: Ledger;
+  try { ledger = parseLedger(await readFile(ledgerPath, "utf8")); }
+  catch (e: any) { if (e?.code === "ENOENT") ledger = emptyLedger(); else throw e; }
+  const base = resolve(ledgerPath, "..");
+  const existing = new Set(ledger.assets.map((a) => a.path));
+  let added = 0;
+  if (folder) {
+    const abs = resolve(folder);
+    const files: string[] = [];
+    async function walk(dir: string) {
+      for (const ent of await readdir(dir, { withFileTypes: true })) {
+        const p = resolve(dir, ent.name);
+        if (ent.isDirectory()) await walk(p);
+        else if (ent.isFile()) files.push(p);
+      }
+    }
+    await walk(abs);
+    const ledgerDir = resolve(dirname(ledgerPath));
+    const ledgerAbs = resolve(ledgerPath);
+    const filtered = files.filter((p) => p !== ledgerAbs);
+    const rel = filtered.map((p) => {
+      const r = p.startsWith(ledgerDir) ? p.slice(ledgerDir.length + 1) : p;
+      return r;
+    });
+    const imported = await importFromFolder(rel, { readFile: async (p) => new Uint8Array(await readFile(resolve(ledgerDir, p))) });
+    for (const a of imported.assets) {
+      if (existing.has(a.path)) continue;
+      ledger.assets.push(a); existing.add(a.path); added++;
+    }
+  }
+  if (bundle) {
+    const imported = importFromAssetcat(await readFile(bundle, "utf8"));
+    for (const a of imported.assets) {
+      if (existing.has(a.path)) continue;
+      ledger.assets.push(a); existing.add(a.path); added++;
+    }
+  }
+  await writeFile(ledgerPath, serializeLedger(ledger));
+  console.log(`imported ${added} asset(s) into ${ledgerPath}`);
+  process.exit(0);
+}
+
 console.log(`assetledger ${CORE_VERSION}`);
-console.log("commands: verify <ledger.toml> | decide <ledger.toml> <asset-id> <decision> | decisions <ledger.toml>");
+console.log("commands: verify <ledger.toml> | decide <ledger.toml> <asset-id> <decision> | decisions <ledger.toml> | import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>");

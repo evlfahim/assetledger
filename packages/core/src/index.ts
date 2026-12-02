@@ -14,3 +14,4 @@ export * from "./spdx.js";
 export * from "./hash.js";
 export * from "./verify.js";
 export * from "./decision.js";
+export * from "./import.js";
