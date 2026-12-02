@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFile, writeFile, readdir } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
-import { CORE_VERSION, parseLedger, serializeLedger, verifyLedger, parseDecisionLog, serializeDecisionLog, appendDecision, emptyDecisionLog, applyDecisionToEntry, decisionLogConsistency, importFromFolder, importFromAssetcat, emptyLedger, type Decision, type Ledger } from "assetledger-core";
+import { CORE_VERSION, parseLedger, serializeLedger, verifyLedger, parseDecisionLog, serializeDecisionLog, appendDecision, emptyDecisionLog, applyDecisionToEntry, decisionLogConsistency, importFromFolder, importFromAssetcat, emptyLedger, buildSpdxJson, serializeSpdxJson, serializeCreditLines, type Decision, type Ledger } from "assetledger-core";
 
 const args = process.argv.slice(2);
 const cmd: string | undefined = args[0];
@@ -55,6 +55,25 @@ if (cmd === "import") {
   }
   await writeFile(ledgerPath, serializeLedger(ledger));
   console.log(`imported ${added} asset(s) into ${ledgerPath}`);
+  process.exit(0);
+}
+
+if (cmd === "export") {
+  // usage: assetledger export <ledger.toml> [--format json|text] [--out <file>] [--name <n>] [--version <v>]
+  const [ledgerPath, ...rest] = args.slice(1);
+  if (!ledgerPath) { console.error("usage: assetledger export <ledger.toml> [--format json|text] [--out <file>] [--name <n>] [--version <v>]"); process.exit(2); }
+  let format: "json" | "text" = "json"; let out: string | undefined; let name: string | undefined; let version: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--format") format = rest[++i] as "json" | "text";
+    else if (rest[i] === "--out") out = rest[++i];
+    else if (rest[i] === "--name") name = rest[++i];
+    else if (rest[i] === "--version") version = rest[++i];
+  }
+  if (format !== "json" && format !== "text") { console.error("--format must be json or text"); process.exit(2); }
+  const ledger = parseLedger(await readFile(ledgerPath, "utf8"));
+  const content = format === "json" ? serializeSpdxJson(ledger, { name, version }) : serializeCreditLines(ledger);
+  if (out) { await writeFile(out, content); console.log(`wrote ${format} export to ${out}`); }
+  else console.log(content);
   process.exit(0);
 }
 
@@ -184,5 +203,24 @@ if (cmd === "import") {
   process.exit(0);
 }
 
+if (cmd === "export") {
+  // usage: assetledger export <ledger.toml> [--format json|text] [--out <file>] [--name <n>] [--version <v>]
+  const [ledgerPath, ...rest] = args.slice(1);
+  if (!ledgerPath) { console.error("usage: assetledger export <ledger.toml> [--format json|text] [--out <file>] [--name <n>] [--version <v>]"); process.exit(2); }
+  let format: "json" | "text" = "json"; let out: string | undefined; let name: string | undefined; let version: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--format") format = rest[++i] as "json" | "text";
+    else if (rest[i] === "--out") out = rest[++i];
+    else if (rest[i] === "--name") name = rest[++i];
+    else if (rest[i] === "--version") version = rest[++i];
+  }
+  if (format !== "json" && format !== "text") { console.error("--format must be json or text"); process.exit(2); }
+  const ledger = parseLedger(await readFile(ledgerPath, "utf8"));
+  const content = format === "json" ? serializeSpdxJson(ledger, { name, version }) : serializeCreditLines(ledger);
+  if (out) { await writeFile(out, content); console.log(`wrote ${format} export to ${out}`); }
+  else console.log(content);
+  process.exit(0);
+}
+
 console.log(`assetledger ${CORE_VERSION}`);
-console.log("commands: verify <ledger.toml> | decide <ledger.toml> <asset-id> <decision> | decisions <ledger.toml> | import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>");
+console.log("commands: verify <ledger.toml> | decide <ledger.toml> <asset-id> <decision> | decisions <ledger.toml> | import <ledger.toml> --folder <dir> | --assetcat <bundle.toml> | export <ledger.toml> [--format json|text] [--out <file>]");

@@ -15,3 +15,4 @@ export * from "./hash.js";
 export * from "./verify.js";
 export * from "./decision.js";
 export * from "./import.js";
+export * from "./export.js";

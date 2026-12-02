@@ -32,7 +32,7 @@ Core logic lives in a separate package (assetledger-core) with no DOM/Node-speci
 - [x] 3. Implement hashing and verify command (hash check, SPDX license check, decision-log consistency); add tests
 - [x] 4. Implement decision log (append-only accept/reject/replace entries) with CLI commands; add tests
 - [x] 5. Implement import from a folder and from assetcat-style TOML bundles; add tests
-- [ ] 6. Implement SBOM/credit-line export (SPDX-style JSON + text); add tests
+- [x] 6. Implement SBOM/credit-line export (SPDX-style JSON + text); add tests
 - [ ] 7. Build CLI (add, verify, decide, export, list) wrapping core; smoke-test on fixture library
 - [ ] 8. Build local web UI (browse/filter/search, verify button, decision view) served by CLI; smoke-test in browser
 - [ ] 9. Add optional local AI tagging pass (advisory, off by default); add tests
