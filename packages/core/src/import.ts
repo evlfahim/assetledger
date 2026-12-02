@@ -5,6 +5,21 @@ import { sha256Hex } from "./hash.js";
 export interface FolderImportOptions {
   readFile: (path: string) => Promise<Uint8Array>;
   hash?: (data: Uint8Array) => Promise<string>;
+  /** Extra predicate to exclude paths (relative) from the import. */
+  exclude?: (path: string) => boolean;
+}
+
+const LEDGER_ADJACENT = new Set(["ledger.toml", "decisions.toml"]);
+
+function basename(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] ?? path;
+}
+
+/** Ledger-adjacent files that should never be imported as assets. */
+export function isLedgerAdjacent(path: string): boolean {
+  const base = basename(path);
+  return LEDGER_ADJACENT.has(base) || base.startsWith(".");
 }
 
 function slugify(path: string): string {
@@ -17,6 +32,8 @@ export async function importFromFolder(files: string[], opts: FolderImportOption
   const seen = new Map<string, number>();
   const assets: AssetEntry[] = [];
   for (const rel of files) {
+    if (isLedgerAdjacent(rel)) continue;
+    if (opts.exclude && opts.exclude(rel)) continue;
     const data = await opts.readFile(rel);
     const sha256 = await hash(data);
     let id = slugify(rel);
@@ -33,12 +50,21 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+export interface AssetcatImportOptions {
+  /** Read a file (path relative to the ledger) to compute sha256 for entries missing one. */
+  readFile?: (path: string) => Promise<Uint8Array>;
+  hash?: (data: Uint8Array) => Promise<string>;
+}
+
 /** Import an assetcat-style TOML bundle ([[assets]] array of tables). */
-export function importFromAssetcat(text: string): Ledger {
+export async function importFromAssetcat(text: string, opts: AssetcatImportOptions = {}): Promise<Ledger> {
   let raw: unknown;
   try { raw = parse(text); } catch (e) { throw new Error(`assetcat TOML parse error: ${(e as Error).message}`); }
   if (!isPlainObject(raw) || !Array.isArray(raw.assets)) throw new Error("assetcat bundle must contain a [[assets]] array");
-  const assets: AssetEntry[] = raw.assets.map((a, i) => {
+  const hash = opts.hash ?? sha256Hex;
+  const assets: AssetEntry[] = [];
+  for (let i = 0; i < raw.assets.length; i++) {
+    const a = raw.assets[i];
     if (!isPlainObject(a)) throw new Error(`assets[${i}] must be a table`);
     const path = (a.path ?? a.file ?? a.asset) as string | undefined;
     if (typeof path !== "string" || path.trim() === "") throw new Error(`assets[${i}].path is required`);
@@ -59,8 +85,16 @@ export function importFromAssetcat(text: string): Ledger {
     if (typeof a.rationale === "string") entry.rationale = a.rationale;
     if (typeof a.reviewer === "string") entry.reviewer = a.reviewer;
     if (typeof a.date === "string") entry.date = a.date;
-    return entry;
-  });
+    if (!entry.sha256 && opts.readFile) {
+      try {
+        const data = await opts.readFile(path);
+        entry.sha256 = await hash(data);
+      } catch {
+        // leave sha256 unset; verify will report it
+      }
+    }
+    assets.push(entry);
+  }
   return validateLedger({ version: 1, assets });
 }
 

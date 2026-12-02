@@ -239,7 +239,8 @@ if (cmd === "import") {
     }
   }
   if (bundle) {
-    const imported = importFromAssetcat(await readFile(bundle, "utf8"));
+    const ledgerDir = resolve(dirname(ledgerPath));
+    const imported = await importFromAssetcat(await readFile(bundle, "utf8"), { readFile: async (p) => new Uint8Array(await readFile(resolve(ledgerDir, p))) });
     for (const a of imported.assets) {
       if (existing.has(a.path)) continue;
       ledger.assets.push(a); existing.add(a.path); added++;
