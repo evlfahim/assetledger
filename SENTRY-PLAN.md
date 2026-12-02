@@ -36,4 +36,4 @@ Core logic lives in a separate package (assetledger-core) with no DOM/Node-speci
 - [x] 7. Build CLI (add, verify, decide, export, list) wrapping core; smoke-test on fixture library
 - [x] 8. Build local web UI (browse/filter/search, verify button, decision view) served by CLI; smoke-test in browser
 - [x] 9. Add optional local AI tagging pass (advisory, off by default); add tests
-- [ ] 10. Write README: how to run, how to use as a plugin, sample ledger, verify output
+- [x] 10. Write README: how to run, how to use as a plugin, sample ledger, verify output
