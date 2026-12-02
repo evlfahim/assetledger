@@ -69,3 +69,19 @@ describe("cli", () => {
     expect(r2.stdout).toMatch(/0 of 1/);
   });
 });
+
+describe("add dedupe", () => {
+  it("updates existing entry by path instead of duplicating", async () => {
+    await makeAsset("a.png");
+    const ledger = join(dir, "ledger.toml");
+    const first = await cli("add", ledger, "--path", "a.png", "--license", "MIT");
+    expect(first.code).toBe(0);
+    const second = await cli("add", ledger, "--path", "a.png", "--license", "Apache-2.0");
+    expect(second.code).toBe(0);
+    expect(second.stdout).toMatch(/updated a-png/);
+    const list = await cli("list", ledger);
+    expect(list.stdout.match(/a-png/g)?.length).toBe(1);
+    const text = await readFile(ledger, "utf8");
+    expect(text).toMatch(/license = "Apache-2.0"/);
+  });
+});

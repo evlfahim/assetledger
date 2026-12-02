@@ -45,3 +45,10 @@ describe("verifyLedger", () => {
     expect(r.checks.find((c) => c.check === "hash")?.status).toBe("fail");
   });
 });
+
+describe("UNLICENSED placeholder", () => {
+  it("passes as recognized placeholder", async () => {
+    const r = await verifyLedger(ledger({ license: "UNLICENSED" }), { readFile });
+    expect(r.checks.find((c) => c.check === "license")?.status).toBe("pass");
+  });
+});

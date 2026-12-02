@@ -85,19 +85,45 @@ if (cmd === "add") {
   catch (e: any) { if (e?.code === "ENOENT") ledger = emptyLedger(); else throw e; }
   const data = await readFile(abs);
   const sha256 = await sha256Hex(new Uint8Array(data));
+  const fidelity = (flags.fidelity as string | undefined);
+  if (fidelity && !FIDELITIES.includes(fidelity as Fidelity)) { console.error(`--fidelity must be one of ${FIDELITIES.join("/")}`); process.exit(2); }
+  const decision = flags.decision as string | undefined;
+  if (decision && !DECISIONS.includes(decision as Decision)) { console.error(`--decision must be one of ${DECISIONS.join("/")}`); process.exit(2); }
+  const existingByPath = ledger.assets.find((a) => a.path === relPath);
+  let entry: AssetEntry;
+  if (existingByPath) {
+    entry = { ...existingByPath, sha256 };
+    if (flags.license) entry.license = flags.license as string;
+    if (fidelity) entry.fidelity = fidelity as Fidelity;
+    if (flags.ai === true) entry.ai_generated = true;
+    if (flags.kind) entry.kind = flags.kind as string;
+    if (flags.source) entry.source = flags.source as string;
+    if (decision) {
+      entry.decision = decision as Decision;
+      entry.reviewer = (flags.reviewer as string | undefined) ?? entry.reviewer;
+      entry.rationale = (flags.rationale as string | undefined) ?? entry.rationale;
+      entry.date = new Date().toISOString().slice(0, 10);
+    }
+    const next = { version: 1, assets: ledger.assets.map((a) => (a.path === relPath ? entry : a)) };
+    validateLedger(next);
+    await writeFile(ledgerPath, serializeLedger(next));
+    if (decision) {
+      const log = await readLog(ledgerPath);
+      const nextLog = appendDecision(log, { asset_id: entry.id, decision: decision as Decision, rationale: entry.rationale, reviewer: entry.reviewer, date: entry.date!, ts: new Date().toISOString() });
+      await writeFile(logPathFor(ledgerPath), serializeDecisionLog(nextLog));
+    }
+    console.log(`updated ${entry.id} (${relPath})`);
+    process.exit(0);
+  }
   let id = (flags.id as string | undefined) ?? slugify(relPath);
   const existing = new Set(ledger.assets.map((a) => a.id));
   let n = 2;
   while (existing.has(id)) id = `${slugify(relPath)}-${n++}`;
-  const fidelity = (flags.fidelity as string | undefined) ?? "medium";
-  if (!FIDELITIES.includes(fidelity as Fidelity)) { console.error(`--fidelity must be one of ${FIDELITIES.join("/")}`); process.exit(2); }
-  const decision = flags.decision as string | undefined;
-  if (decision && !DECISIONS.includes(decision as Decision)) { console.error(`--decision must be one of ${DECISIONS.join("/")}`); process.exit(2); }
-  const entry: AssetEntry = {
+  entry = {
     id,
     path: relPath,
     license: (flags.license as string | undefined) ?? "UNLICENSED",
-    fidelity: fidelity as Fidelity,
+    fidelity: (fidelity as Fidelity | undefined) ?? "medium",
     ai_generated: flags.ai === true,
     sha256,
   };

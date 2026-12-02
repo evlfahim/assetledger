@@ -40,9 +40,13 @@ async function checkAsset(entry: AssetEntry, opts: VerifyOptions): Promise<Check
     }
   }
   // license
-  results.push(isSpdxLicense(entry.license)
-    ? { assetId: entry.id, check: "license", status: "pass", message: `${entry.license} is a known SPDX id` }
-    : { assetId: entry.id, check: "license", status: "warn", message: `license "${entry.license}" not in SPDX list` });
+  if (entry.license === "UNLICENSED") {
+    results.push({ assetId: entry.id, check: "license", status: "pass", message: "UNLICENSED placeholder (not yet licensed)" });
+  } else {
+    results.push(isSpdxLicense(entry.license)
+      ? { assetId: entry.id, check: "license", status: "pass", message: `${entry.license} is a known SPDX id` }
+      : { assetId: entry.id, check: "license", status: "warn", message: `license "${entry.license}" not in SPDX list` });
+  }
   // decision consistency
   if (entry.decision) {
     const missing: string[] = [];
