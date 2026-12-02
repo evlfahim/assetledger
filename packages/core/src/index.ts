@@ -10,3 +10,6 @@ export function summarize(assets: unknown[]): LedgerSummary {
 }
 
 export * from "./ledger.js";
+export * from "./spdx.js";
+export * from "./hash.js";
+export * from "./verify.js";

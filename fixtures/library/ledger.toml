@@ -1,0 +1,50 @@
+version = 1
+
+[[assets]]
+id = "theme_wav"
+path = "audio/theme.wav"
+kind = "audio"
+source = "internal"
+license = "CC0-1.0"
+fidelity = "medium"
+ai_generated = false
+sha256 = "851ade0bd3f7f60e727f3c9deaeff78cabffc15167ec23cb3a382bae2cf089f2"
+decision = "accepted"
+reviewer = "alice"
+date = "2026-12-02"
+
+[[assets]]
+id = "player_glb"
+path = "models/player.glb"
+kind = "model"
+source = "itch.io"
+license = "CC0-1.0"
+fidelity = "high"
+ai_generated = false
+sha256 = "26b2ad014deaef8f67b35821c6ac0015fd872dbf2c96efc78c5da469f6c3ffab"
+decision = "accepted"
+reviewer = "alice"
+date = "2026-12-02"
+
+[[assets]]
+id = "hero_bg"
+path = "textures/hero_bg.png"
+kind = "texture"
+source = "AI"
+license = "CC-BY-4.0"
+fidelity = "high"
+ai_generated = true
+sha256 = "77ce8f65d6f308689261faa0d17e99141188213ecef1ad4d09254e1f4b7d7fe1"
+decision = "accepted"
+reviewer = "bob"
+date = "2026-12-02"
+
+[[assets]]
+id = "ui_button"
+path = "textures/ui_button.png"
+kind = "texture"
+source = "internal"
+license = "MIT"
+fidelity = "low"
+ai_generated = false
+sha256 = "85e7b39245e94e1b3f3de1a1d29ebd6220e69ce921bdd8e79ff65012dabe49dc"

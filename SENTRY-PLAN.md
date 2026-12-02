@@ -29,7 +29,7 @@ Core logic lives in a separate package (assetledger-core) with no DOM/Node-speci
 ## Steps
 - [x] 1. Set up npm workspace (packages/core, packages/cli, packages/web) with TypeScript, vitest, and a sample fixture library; run tests
 - [x] 2. Implement ledger schema (TOML) and load/save in core with validation; add unit tests
-- [ ] 3. Implement hashing and verify command (hash check, SPDX license check, decision-log consistency); add tests
+- [x] 3. Implement hashing and verify command (hash check, SPDX license check, decision-log consistency); add tests
 - [ ] 4. Implement decision log (append-only accept/reject/replace entries) with CLI commands; add tests
 - [ ] 5. Implement import from a folder and from assetcat-style TOML bundles; add tests
 - [ ] 6. Implement SBOM/credit-line export (SPDX-style JSON + text); add tests
