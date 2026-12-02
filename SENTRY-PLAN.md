@@ -40,4 +40,4 @@ Core logic lives in a separate package (assetledger-core) with no DOM/Node-speci
 - [x] 11. Wrap CLI command handlers in a top-level error handler and print clean one-line errors (missing ledger, validation failure, EADDRINUSE, ENOENT) instead of stack traces
 - [x] 12. Make import --folder exclude decisions.toml and other ledger-adjacent files, and compute sha256 for imported entries missing it
 - [x] 13. Dedupe add by path (update existing entry or error clearly) and make UNLICENSED a recognized placeholder in verify instead of a WARN
-- [ ] 14. Make decide report consistency issues without failing after recording, and surface web UI decide errors/exit codes cleanly
+- [x] 14. Make decide report consistency issues without failing after recording, and surface web UI decide errors/exit codes cleanly

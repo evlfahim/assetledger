@@ -216,7 +216,7 @@ if (cmd === "decide") {
   await writeFile(logPathFor(ledgerPath), serializeDecisionLog(nextLog));
   const issues = decisionLogConsistency(nextLedger, nextLog).filter((i) => i.startsWith(assetId + ":"));
   console.log(`recorded ${decision} for ${assetId}`);
-  if (issues.length) { console.error("consistency issues:\n" + issues.join("\n")); process.exit(1); }
+  if (issues.length) console.error("consistency issues (recorded anyway):\n" + issues.join("\n"));
   process.exit(0);
 }
 
@@ -362,8 +362,9 @@ if (cmd === "serve") {
         assets[idx] = applyDecisionToEntry(assets[idx], entry);
         await writeFile(absLedger, serializeLedger({ version: 1, assets }));
         await writeFile(logPathFor(absLedger), serializeDecisionLog(nextLog));
+        const issues = decisionLogConsistency({ version: 1, assets }, nextLog).filter((i) => i.startsWith(assetId + ":"));
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true, entry }));
+        res.end(JSON.stringify({ ok: true, entry, issues }));
         return;
       }
       // static

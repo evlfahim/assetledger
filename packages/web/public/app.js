@@ -80,8 +80,13 @@ function renderLog() {
 async function decide(assetId, decision) {
   const rationale = prompt(`Rationale for ${decision} (optional):`, "") ?? "";
   const reviewer = prompt("Reviewer (optional):", "") ?? "";
-  const res = await fetch("/api/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ assetId, decision, rationale, reviewer }) });
-  if (!res.ok) { alert("Failed: " + (await res.text())); return; }
+  let res;
+  try {
+    res = await fetch("/api/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ assetId, decision, rationale, reviewer }) });
+  } catch (e) { alert("Failed: " + e.message); return; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { alert("Failed: " + (data.error || res.statusText)); return; }
+  if (data.issues && data.issues.length) alert("Recorded, but consistency issues:\n" + data.issues.join("\n"));
   await load();
 }
 
