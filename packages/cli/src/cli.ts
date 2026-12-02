@@ -8,6 +8,7 @@ import {
   verifyLedger, parseDecisionLog, serializeDecisionLog, appendDecision, emptyDecisionLog,
   applyDecisionToEntry, decisionLogConsistency, importFromFolder, importFromAssetcat,
   buildSpdxJson, serializeSpdxJson, serializeCreditLines, sha256Hex,
+  suggestTagsForLedger, applySuggestions,
   FIDELITIES, DECISIONS,
   type Decision, type Fidelity, type Ledger, type AssetEntry,
 } from "assetledger-core";
@@ -26,6 +27,7 @@ commands:
   import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>
   export <ledger.toml> [--format json|text] [--out <file>] [--name <n>] [--version <v>]
   serve <ledger.toml> [--port <n>]
+  tag <ledger.toml> [--apply]
   --version`);
   process.exit(2);
 }
@@ -264,6 +266,28 @@ if (cmd === "export") {
   process.exit(0);
 }
 
+
+
+// ---- tag ----
+if (cmd === "tag") {
+  const [ledgerPath, ...rest] = args.slice(1);
+  if (!ledgerPath) usage();
+  const { flags } = parseFlags(rest);
+  const ledger = await loadLedger(ledgerPath);
+  const suggestions = suggestTagsForLedger(ledger);
+  if (flags.apply) {
+    const { ledger: out, applied } = applySuggestions(ledger, suggestions);
+    await writeFile(ledgerPath, serializeLedger(out));
+    console.log(`applied ${applied.length} kind suggestion(s): ${applied.join(", ") || "(none)"}`);
+  } else {
+    for (const s of suggestions) {
+      const bits = [s.kind, s.style].filter(Boolean).join("/") || "(no signal)";
+      console.log(`${s.assetId}: ${bits} (confidence ${s.confidence.toFixed(2)}, advisory) — ${s.reason}`);
+    }
+    console.log("(advisory only; use --apply to fill empty kind fields)");
+  }
+  process.exit(0);
+}
 
 // ---- serve ----
 if (cmd === "serve") {
