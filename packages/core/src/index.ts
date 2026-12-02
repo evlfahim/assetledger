@@ -8,3 +8,5 @@ export interface LedgerSummary {
 export function summarize(assets: unknown[]): LedgerSummary {
   return { assets: assets.length, verified: 0 };
 }
+
+export * from "./ledger.js";

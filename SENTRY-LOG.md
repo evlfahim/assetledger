@@ -1,0 +1,1 @@
+- 2026-12-02 21:17 Step 1 done: Set up npm workspace with packages/core (pure TS lib), packages/cli (assetledger bin), packages/web (static HTML/JS shell), TypeScript base config, vitest, and a sample fixture library (4 fake assets). Build and all tests pass (core 2, cli 1, web 2). CLI runs and prints version.
