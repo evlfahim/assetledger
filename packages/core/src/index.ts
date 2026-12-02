@@ -13,3 +13,4 @@ export * from "./ledger.js";
 export * from "./spdx.js";
 export * from "./hash.js";
 export * from "./verify.js";
+export * from "./decision.js";

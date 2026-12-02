@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { CORE_VERSION, parseLedger, verifyLedger } from "assetledger-core";
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve, dirname } from "node:path";
+import { CORE_VERSION, parseLedger, serializeLedger, verifyLedger, parseDecisionLog, serializeDecisionLog, appendDecision, emptyDecisionLog, applyDecisionToEntry, decisionLogConsistency, type Decision } from "assetledger-core";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -9,6 +9,20 @@ const cmd = args[0];
 if (cmd === "--version" || cmd === "-v") {
   console.log(`assetledger ${CORE_VERSION}`);
   process.exit(0);
+}
+
+function logPathFor(ledgerPath: string): string {
+  return resolve(dirname(ledgerPath), "decisions.toml");
+}
+
+async function readLog(ledgerPath: string) {
+  const p = logPathFor(ledgerPath);
+  try { return parseDecisionLog(await readFile(p, "utf8")); }
+  catch (e: any) {
+    if (e?.code === "ENOENT") return emptyDecisionLog();
+    if (e?.name === "DecisionLogValidationError") throw e;
+    return emptyDecisionLog();
+  }
 }
 
 if (cmd === "verify") {
@@ -28,5 +42,43 @@ if (cmd === "verify") {
   process.exit(report.ok ? 0 : 1);
 }
 
+if (cmd === "decide") {
+  // usage: assetledger decide <ledger.toml> <asset-id> <decision> [--rationale "..."] [--reviewer "..."]
+  const [ledgerPath, assetId, decision, ...rest] = args.slice(1);
+  if (!ledgerPath || !assetId || !decision) { console.error("usage: assetledger decide <ledger.toml> <asset-id> <accepted|rejected|replaced> [--rationale ...] [--reviewer ...]"); process.exit(2); }
+  if (!["accepted", "rejected", "replaced"].includes(decision)) { console.error("decision must be accepted|rejected|replaced"); process.exit(2); }
+  let rationale: string | undefined; let reviewer: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--rationale") rationale = rest[++i];
+    else if (rest[i] === "--reviewer") reviewer = rest[++i];
+  }
+  const text = await readFile(ledgerPath, "utf8");
+  const ledger = parseLedger(text);
+  const idx = ledger.assets.findIndex((a) => a.id === assetId);
+  if (idx === -1) { console.error(`asset "${assetId}" not found in ledger`); process.exit(1); }
+  const today = new Date().toISOString().slice(0, 10);
+  const entry = { asset_id: assetId, decision: decision as Decision, rationale, reviewer, date: today, ts: new Date().toISOString() };
+  const log = await readLog(ledgerPath);
+  const nextLog = appendDecision(log, entry);
+  const assets = [...ledger.assets];
+  assets[idx] = applyDecisionToEntry(assets[idx], entry);
+  const nextLedger = { version: 1, assets };
+  await writeFile(ledgerPath, serializeLedger(nextLedger));
+  await writeFile(logPathFor(ledgerPath), serializeDecisionLog(nextLog));
+  const issues = decisionLogConsistency(nextLedger, nextLog).filter((i) => i.startsWith(assetId + ":"));
+  console.log(`recorded ${decision} for ${assetId}`);
+  if (issues.length) { console.error("consistency issues:\n" + issues.join("\n")); process.exit(1); }
+  process.exit(0);
+}
+
+if (cmd === "decisions") {
+  const ledgerPath = args[1];
+  if (!ledgerPath) { console.error("usage: assetledger decisions <ledger.toml>"); process.exit(2); }
+  const log = await readLog(ledgerPath);
+  for (const e of log.entries) console.log(`${e.date}  ${e.decision.padEnd(9)} ${e.asset_id}${e.reviewer ? `  by ${e.reviewer}` : ""}${e.rationale ? `  — ${e.rationale}` : ""}`);
+  console.log(`\n${log.entries.length} entries`);
+  process.exit(0);
+}
+
 console.log(`assetledger ${CORE_VERSION}`);
-console.log("commands: verify <ledger.toml>");
+console.log("commands: verify <ledger.toml> | decide <ledger.toml> <asset-id> <decision> | decisions <ledger.toml>");
