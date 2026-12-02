@@ -70,6 +70,7 @@ function slugify(path: string): string {
   return path.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "asset";
 }
 
+async function main() {
 // ---- add ----
 if (cmd === "add") {
   const [ledgerPath, ...rest] = args.slice(1);
@@ -352,8 +353,12 @@ if (cmd === "serve") {
       res.end(JSON.stringify({ error: e?.message ?? String(e) }));
     }
   });
-  server.listen(port, () => {
-    console.log(`AssetLedger UI: http://localhost:${port}/  (ledger: ${absLedger})`);
+  await new Promise<void>((resolveListen, rejectListen) => {
+    server.once("error", rejectListen);
+    server.listen(port, () => {
+      console.log(`AssetLedger UI: http://localhost:${port}/  (ledger: ${absLedger})`);
+      resolveListen();
+    });
   });
   process.on("SIGINT", () => process.exit(0));
 }
@@ -366,3 +371,17 @@ if (cmd === "--version" || cmd === "-v" || cmd === "version") {
 if (cmd === "help" || cmd === "--help" || cmd === "-h" || !cmd) usage();
 
 if (cmd !== "serve") { console.error(`unknown command: ${cmd}`); usage(); }
+}
+
+function errorMessage(e: any): string {
+  if (e?.code === "ENOENT") return `error: file not found: ${e.path ?? "(unknown path)"}`;
+  if (e?.code === "EADDRINUSE") return `error: port ${e.port ?? ""} already in use`.replace("  "," ");
+  if (e?.name === "LedgerValidationError" || e?.name === "DecisionLogValidationError") return `error: ${e.message}`;
+  if (e?.message) return `error: ${e.message}`;
+  return `error: ${String(e)}`;
+}
+
+main().catch((e) => {
+  console.error(errorMessage(e));
+  process.exit(1);
+});
