@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { readFile, writeFile, readdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { resolve, dirname, relative } from "node:path";
 import {
   CORE_VERSION, parseLedger, serializeLedger, validateLedger, emptyLedger,
@@ -23,6 +25,7 @@ commands:
   decisions <ledger.toml>
   import <ledger.toml> --folder <dir> | --assetcat <bundle.toml>
   export <ledger.toml> [--format json|text] [--out <file>] [--name <n>] [--version <v>]
+  serve <ledger.toml> [--port <n>]
   --version`);
   process.exit(2);
 }
@@ -261,6 +264,76 @@ if (cmd === "export") {
   process.exit(0);
 }
 
+
+// ---- serve ----
+if (cmd === "serve") {
+  const [ledgerPath, ...rest] = args.slice(1);
+  if (!ledgerPath) usage();
+  const { flags } = parseFlags(rest);
+  const port = Number(flags.port as string | undefined ?? 4173);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) { console.error("--port must be 1-65535"); process.exit(2); }
+  const absLedger = resolve(ledgerPath);
+  const ledgerDir = dirname(absLedger);
+  const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "public");
+  const mime: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" };
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const path = url.pathname;
+      if (path === "/api/ledger") {
+        const ledger = await loadLedger(absLedger);
+        const log = await readLog(absLedger);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ledger, log }));
+        return;
+      }
+      if (path === "/api/verify" && req.method === "POST") {
+        const ledger = await loadLedger(absLedger);
+        const report = await verifyLedger(ledger, { readFile: async (p) => new Uint8Array(await readFile(resolve(ledgerDir, p))) });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(report));
+        return;
+      }
+      if (path === "/api/decide" && req.method === "POST") {
+        let body = "";
+        for await (const chunk of req) body += chunk;
+        const { assetId, decision, rationale, reviewer } = JSON.parse(body || "{}");
+        if (!assetId || !decision || !DECISIONS.includes(decision)) { res.writeHead(400, { "content-type": "application/json" }); res.end(JSON.stringify({ error: "assetId and valid decision required" })); return; }
+        const ledger = await loadLedger(absLedger);
+        const idx = ledger.assets.findIndex((a) => a.id === assetId);
+        if (idx === -1) { res.writeHead(404, { "content-type": "application/json" }); res.end(JSON.stringify({ error: "asset not found" })); return; }
+        const today = new Date().toISOString().slice(0, 10);
+        const entry = { asset_id: assetId, decision, rationale: rationale || undefined, reviewer: reviewer || undefined, date: today, ts: new Date().toISOString() };
+        const log = await readLog(absLedger);
+        const nextLog = appendDecision(log, entry);
+        const assets = [...ledger.assets];
+        assets[idx] = applyDecisionToEntry(assets[idx], entry);
+        await writeFile(absLedger, serializeLedger({ version: 1, assets }));
+        await writeFile(logPathFor(absLedger), serializeDecisionLog(nextLog));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true, entry }));
+        return;
+      }
+      // static
+      let rel = path === "/" ? "/index.html" : path;
+      const filePath = resolve(webRoot, "." + rel);
+      if (!filePath.startsWith(webRoot)) { res.writeHead(403); res.end("forbidden"); return; }
+      let data: Buffer;
+      try { data = await readFile(filePath); }
+      catch { res.writeHead(404); res.end("not found"); return; }
+      res.writeHead(200, { "content-type": mime[filePath.slice(filePath.lastIndexOf("."))] ?? "application/octet-stream" });
+      res.end(data);
+    } catch (e: any) {
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: e?.message ?? String(e) }));
+    }
+  });
+  server.listen(port, () => {
+    console.log(`AssetLedger UI: http://localhost:${port}/  (ledger: ${absLedger})`);
+  });
+  process.on("SIGINT", () => process.exit(0));
+}
+
 if (cmd === "--version" || cmd === "-v" || cmd === "version") {
   console.log(`assetledger ${CORE_VERSION}`);
   process.exit(0);
@@ -268,5 +341,4 @@ if (cmd === "--version" || cmd === "-v" || cmd === "version") {
 
 if (cmd === "help" || cmd === "--help" || cmd === "-h" || !cmd) usage();
 
-console.error(`unknown command: ${cmd}`);
-usage();
+if (cmd !== "serve") { console.error(`unknown command: ${cmd}`); usage(); }

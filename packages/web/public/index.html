@@ -7,8 +7,28 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header><h1>AssetLedger</h1></header>
-  <main id="app"><p>Loading…</p></main>
+  <header>
+    <h1>AssetLedger</h1>
+    <div class="header-actions">
+      <button id="verify-btn" class="primary">Verify</button>
+      <span id="verify-summary"></span>
+    </div>
+  </header>
+  <main>
+    <section class="filters">
+      <input id="search" type="search" placeholder="Search id, path, source…" />
+      <select id="f-license"><option value="">All licenses</option></select>
+      <select id="f-fidelity"><option value="">All fidelities</option><option>low</option><option>medium</option><option>high</option></select>
+      <select id="f-decision"><option value="">All decisions</option><option>accepted</option><option>rejected</option><option>replaced</option><option>none</option></select>
+      <label class="ai-toggle"><input type="checkbox" id="f-ai" /> AI only</label>
+    </section>
+    <section id="verify-report" class="verify-report hidden"></section>
+    <section id="assets" class="assets"></section>
+    <section class="log-section">
+      <h2>Decision log</h2>
+      <table id="log"><thead><tr><th>Date</th><th>Decision</th><th>Asset</th><th>Reviewer</th><th>Rationale</th></tr></thead><tbody></tbody></table>
+    </section>
+  </main>
   <script src="app.js"></script>
 </body>
 </html>

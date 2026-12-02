@@ -14,3 +14,10 @@ npm install
 npm run build
 npm test
 ```
+
+## Web UI
+Serve the local web UI (browse/filter/search, verify button, decision log):
+```
+assetledger serve fixtures/library/ledger.toml --port 4173
+```
+Then open http://localhost:4173/. The UI reads/writes the ledger and decisions.toml next to it via local API endpoints (`/api/ledger`, `/api/verify`, `/api/decide`).
